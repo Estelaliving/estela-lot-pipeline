@@ -758,7 +758,9 @@ firebase.initializeApp({
   appId: "1:313594205640:web:f332efde4bf60ddd985cfd"
 });
 const fbRef = firebase.database().ref('deals');
+const fbDealsRoot = firebase.database().ref('deals_v2');
 let fbReady = false;
+let _pendingDealWrites = new Set();
 const IDB_DB = 'estelaFS'; const IDB_STORE = 'handles';
 const STAGES = [
   {key:'Rafael Initial Approval',cls:'rafael', hdr:'sh-rafael', badge:'background:#FCE7F3;color:#9D174D'},
@@ -1133,6 +1135,12 @@ let nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
 let docsFolderHandle = null;
 let dataFolderHandle = null;
 let _pendingWrite = false;
+// User identity for change tracking
+window._userName = localStorage.getItem('estela_userName') || '';
+if(!window._userName){
+  const name = prompt('Enter your name (for tracking changes):');
+  if(name && name.trim()){ window._userName = name.trim(); localStorage.setItem('estela_userName', window._userName); }
+}
 // Column sort state: { 'Stage Name': 'close'|'price'|'address'|'entered' }
 const SORT_OPTIONS = [{key:'close',label:'Close Date'},{key:'price',label:'Price'},{key:'address',label:'Address'},{key:'entered',label:'Date Entered'}];
 let columnSort = JSON.parse(localStorage.getItem(LS_KEY+'_colSort')||'{}');
@@ -1153,33 +1161,50 @@ function dealsEqualDefaults(){
     return JSON.stringify(a)===JSON.stringify(b);
   }catch(e){ return false; }
 }
-function saveDeals(){
-  // 🛡 Guardrail: never let the app push the factory DEFAULTS over a real cloud state.
-  // saveDeals is only allowed if the user has explicitly created/edited something (dealsFromDefaults=false)
-  // OR the current state differs from DEFAULTS.
+function saveDeals(changedDealId){
   if(dealsFromDefaults && dealsEqualDefaults()){
-    console.warn('[saveDeals] Blocked: deals still match DEFAULTS and were loaded from DEFAULTS. Not syncing to Firebase until user makes a change.');
+    console.warn('[saveDeals] Blocked: deals still match DEFAULTS.');
     return;
   }
   const _ts = Date.now();
   localStorage.setItem(LS_KEY,JSON.stringify(deals));
   localStorage.setItem(LS_KEY+'_savedAt', String(_ts));
-  // Once we've saved once, the current data IS the real source — clear the DEFAULTS flag.
   dealsFromDefaults = false;
-  // Firebase sync — primary cloud storage
   if(fbReady){
-    _pendingWrite = true;
-    updateSyncStatus('saving');
-    fbRef.set(deals)
-      .then(()=>{ _pendingWrite = false; localStorage.setItem(LS_KEY+'_fbSyncedAt', String(_ts)); updateSyncStatus('saved'); })
-      .catch(()=>{ _pendingWrite = false; updateSyncStatus('error'); });
+    if(changedDealId!=null){
+      // Per-deal write — only touches this one deal's path
+      const deal = deals.find(d=>d.id===changedDealId);
+      if(deal){
+        _pendingDealWrites.add(changedDealId);
+        updateSyncStatus('saving');
+        const payload = Object.assign({}, deal, {_lastModified: _ts, _lastModifiedBy: window._userName||'unknown'});
+        fbDealsRoot.child(String(changedDealId)).set(payload)
+          .then(()=>{ _pendingDealWrites.delete(changedDealId); localStorage.setItem(LS_KEY+'_fbSyncedAt', String(_ts)); updateSyncStatus('saved'); })
+          .catch(()=>{ _pendingDealWrites.delete(changedDealId); updateSyncStatus('error'); });
+      }
+    } else {
+      // Bulk write — used only for migration/restore, writes each deal individually
+      _pendingWrite = true;
+      updateSyncStatus('saving');
+      const updates = {};
+      deals.filter(d=>d).forEach(d=>{ updates[String(d.id)] = Object.assign({}, d, {_lastModified: _ts, _lastModifiedBy: window._userName||'system'}); });
+      fbDealsRoot.set(updates)
+        .then(()=>{ _pendingWrite = false; localStorage.setItem(LS_KEY+'_fbSyncedAt', String(_ts)); updateSyncStatus('saved'); })
+        .catch(()=>{ _pendingWrite = false; updateSyncStatus('error'); });
+    }
   }
-  // OneDrive folder backup (optional) — stamped with same timestamp for cross-device conflict resolution
   if(dataFolderHandle){
-    const payload = {_savedAt:_ts, deals};
     dataFolderHandle.getFileHandle('deals_data.json',{create:true}).then(fh=>
-      fh.createWritable().then(w=>w.write(JSON.stringify(payload.deals,null,2)).then(()=>w.close()))
+      fh.createWritable().then(w=>w.write(JSON.stringify(deals,null,2)).then(()=>w.close()))
     ).catch(()=>{});
+  }
+}
+function deleteDealFromFirebase(dealId){
+  if(fbReady){
+    _pendingDealWrites.add(dealId);
+    fbDealsRoot.child(String(dealId)).update({deleted:true, _lastModified:Date.now(), _lastModifiedBy:window._userName||'unknown'})
+      .then(()=>{ _pendingDealWrites.delete(dealId); })
+      .catch(()=>{ _pendingDealWrites.delete(dealId); });
   }
 }
 function updateSyncStatus(state){
@@ -1313,7 +1338,9 @@ async function restoreFromBackup(filename){
     if(fbReady){
       _pendingWrite=true;
       updateSyncStatus('saving');
-      await fbRef.set(deals);
+      const updates = {};
+      deals.filter(d=>d).forEach(d=>{ updates[String(d.id)] = Object.assign({}, d, {_lastModified: t, _lastModifiedBy: window._userName||'restore'}); });
+      await fbDealsRoot.set(updates);
       _pendingWrite=false;
       localStorage.setItem(LS_KEY+'_fbSyncedAt',String(t));
       updateSyncStatus('saved');
@@ -1377,10 +1404,11 @@ async function readDealsFromFile(){
       const t = Date.now();
       localStorage.setItem(LS_KEY,JSON.stringify(deals));
       localStorage.setItem(LS_KEY+'_savedAt', String(t));
-      // If Firebase is already connected, push the file contents up too
       if(fbReady){
         _pendingWrite = true;
-        fbRef.set(deals).then(()=>{
+        const updates = {};
+        deals.filter(d=>d).forEach(d=>{ updates[String(d.id)] = Object.assign({}, d, {_lastModified: t, _lastModifiedBy: 'file-sync'}); });
+        fbDealsRoot.set(updates).then(()=>{
           _pendingWrite=false;
           localStorage.setItem(LS_KEY+'_fbSyncedAt', String(t));
           updateSyncStatus('saved');
@@ -2360,18 +2388,16 @@ async function saveDeal(silent){
   if(deal.titleCompany){
     const existing=contacts.find(c=>c.type==='title'&&c.company&&c.company.toLowerCase()===deal.titleCompany.toLowerCase());
     if(existing){
-      // Always update contact with latest info from deal form
       if(deal.titleContact) existing.name=deal.titleContact;
       if(deal.titlePhone) existing.phone=deal.titlePhone;
       if(deal.titleEmail) existing.email=deal.titleEmail;
       saveContacts();
     } else {
-      // Create new contact from deal data
       contacts.push({id:nextContactId++, type:'title', company:deal.titleCompany, name:deal.titleContact||'', phone:deal.titlePhone||'', email:deal.titleEmail||'', address:'', notes:'', linkedDealIds:[]});
       saveContacts();
     }
   }
-  saveDeals();render();
+  saveDeals(deal.id);render();
   if(!existing) notifyNewLot(deal);
   if(!silent){closeOverlay('editOverlay');showToast('Deal saved!','green');}
   if(deal.stage==='Cancelled'&&oldStage!=='Cancelled') moveFolderToCancelled(deal);
@@ -2380,7 +2406,7 @@ async function saveDeal(silent){
 }
 
 function confirmDelete(){const d=deals.find(x=>x.id===editingId);if(!d)return;document.getElementById('confirmName').textContent=d.address;document.getElementById('confirmOverlay').classList.add('open');}
-function deleteDealConfirmed(){deals=deals.filter(d=>d.id!==editingId);editingId=null;window._pendingFbData=null;saveDeals();closeOverlay('confirmOverlay');closeOverlay('editOverlay');render();showToast('Deal deleted.');}
+function deleteDealConfirmed(){const delId=editingId;deals=deals.filter(d=>d.id!==delId);editingId=null;window._pendingFbData=null;deleteDealFromFirebase(delId);saveDeals();closeOverlay('confirmOverlay');closeOverlay('editOverlay');render();showToast('Deal deleted.');}
 
 function setFilter(f){activeFilter=f;render();}
 let searchTerm='';
@@ -2406,16 +2432,22 @@ function closeOverlay(id){
   if(id==='editOverlay' && editingId){
     editingId=null;
     if(window._pendingFbData){
-      console.log('[closeOverlay] Applying deferred Firebase data');
-      const data = window._pendingFbData;
+      console.log('[closeOverlay] Applying deferred Firebase update for deal ' + window._pendingFbData.id);
+      const incoming = window._pendingFbData;
       window._pendingFbData = null;
-      if(dataFolderHandle && fbReady){ snapshotDeals('pre-fb-overwrite'); }
-      deals = data;
-      nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
+      const idx = deals.findIndex(d=>d.id===incoming.id);
+      if(incoming.deleted){
+        if(idx>-1) deals.splice(idx, 1);
+      } else if(idx>-1){
+        deals[idx] = incoming;
+      } else {
+        deals.push(incoming);
+        nextId = Math.max(nextId, incoming.id + 1);
+      }
       dealsFromDefaults = false;
       localStorage.setItem(LS_KEY, JSON.stringify(deals));
       render();
-      showToast('🔄 Updated from another device','green');
+      showToast('🔄 Deal updated: ' + (incoming.address||'').split(',')[0],'green');
     }
   }
 }
@@ -3445,8 +3477,9 @@ document.getElementById('navDate').textContent=TODAY.toLocaleDateString('en-US',
 // ── FIREBASE ANONYMOUS AUTH + REAL-TIME LISTENER ──────────────────────────────
 // Sign in anonymously first, then start the database listener.
 // This satisfies Firebase security rules (auth != null) without requiring login.
-firebase.auth().signInAnonymously().then(()=>{
+firebase.auth().signInAnonymously().then(async ()=>{
   console.log('[auth] Signed in anonymously');
+  await migrateToV2();
   startFirebaseListener();
   startContactsListener();
   startAssessmentsListener();
@@ -3455,61 +3488,118 @@ firebase.auth().signInAnonymously().then(()=>{
   console.error('[auth] Anonymous sign-in failed:', err);
   updateSyncStatus('error');
   showToast('⚠ Cloud sync unavailable — working offline','red');
-  // Still render with local data
   render();
 });
 
+async function migrateToV2(){
+  // One-time migration: copy deals from old array path to new per-deal structure
+  const v2Snap = await fbDealsRoot.once('value');
+  if(v2Snap.exists() && v2Snap.numChildren() > 0){
+    console.log('[migration] deals_v2 already has ' + v2Snap.numChildren() + ' deals — skipping migration');
+    return false;
+  }
+  const v1Snap = await fbRef.once('value');
+  let v1Data = v1Snap.val();
+  if(!v1Data){ console.log('[migration] No v1 data to migrate'); return false; }
+  if(!Array.isArray(v1Data) && typeof v1Data === 'object') v1Data = Object.values(v1Data);
+  const valid = v1Data.filter(d=>d&&d.id);
+  if(!valid.length){ console.log('[migration] v1 data empty'); return false; }
+  console.log('[migration] Migrating ' + valid.length + ' deals from v1 array to v2 per-deal structure…');
+  const updates = {};
+  const ts = Date.now();
+  valid.forEach(d=>{ updates[String(d.id)] = Object.assign({}, d, {_lastModified: ts, _lastModifiedBy: 'migration'}); });
+  await fbDealsRoot.set(updates);
+  console.log('[migration] ✅ Migration complete — ' + valid.length + ' deals in deals_v2');
+  return true;
+}
+
 function startFirebaseListener(){
-  // Keeps listening for changes so multiple users/devices stay in sync.
-  // _pendingWrite flag prevents echo loops from our own writes.
-  fbRef.on('value', snapshot => {
-    if(_pendingWrite) return; // our own write echoing back — ignore
-
-    let data = snapshot.val();
-    // Firebase can return an object with numeric keys — convert to array if needed
-    if(data && !Array.isArray(data) && typeof data === 'object') data = Object.values(data);
-
-    if(data && Array.isArray(data) && data.length > 0){
-      if(!fbReady){
-        // ── INITIAL SYNC ──
-        // Firebase is ALWAYS the source of truth for multi-user access.
-        // Never push local data over Firebase on initial load — this prevents
-        // stale browser tabs from overwriting shared data.
-        console.log('[fbListener] Initial sync: accepting Firebase data (' + data.length + ' deals, local had ' + deals.length + ')');
-      }
-      // ── APPLY INCOMING CHANGES (initial sync + live updates from other users) ──
-      const incoming = JSON.stringify(data);
-      if(incoming !== JSON.stringify(deals)){
-        // Don't overwrite if user is currently editing a deal in the modal
-        if(editingId){
-          console.log('[fbListener] Incoming change deferred — user is editing deal', editingId);
-          // Queue the update to apply when modal closes
-          window._pendingFbData = data;
-        } else {
-          if(dataFolderHandle && fbReady){ snapshotDeals('pre-fb-overwrite'); }
-          deals = data;
-          nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
-          dealsFromDefaults = false;
-          localStorage.setItem(LS_KEY, JSON.stringify(deals));
-          localStorage.setItem(LS_KEY+'_fbSyncedAt', Date.now().toString());
-          render();
-          if(fbReady) showToast('🔄 Updated from another device','green');
-          syncAllDealFolders();
-        }
-      }
-      fbReady = true;
-      updateSyncStatus('saved');
+  // Listen to individual deal changes — a write to deals_v2/{id} fires only for that deal
+  fbDealsRoot.once('value', snapshot => {
+    const data = snapshot.val();
+    if(data && typeof data === 'object'){
+      const fbDeals = Object.values(data).filter(d=>d&&d.id&&!d.deleted);
+      console.log('[fbListener] Initial sync: ' + fbDeals.length + ' deals from Firebase (local had ' + deals.length + ')');
+      // Merge: take Firebase version for each deal, keeping any local-only deals
+      const fbMap = new Map(fbDeals.map(d=>[d.id, d]));
+      const localMap = new Map(deals.filter(d=>d).map(d=>[d.id, d]));
+      const merged = [];
+      // All Firebase deals win (they're the shared truth)
+      fbMap.forEach((d, id) => merged.push(d));
+      // Add any local-only deals not in Firebase (edge case: offline-created deals)
+      localMap.forEach((d, id) => { if(!fbMap.has(id)) merged.push(d); });
+      deals = merged;
+      nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
+      dealsFromDefaults = false;
+      localStorage.setItem(LS_KEY, JSON.stringify(deals));
+      localStorage.setItem(LS_KEY+'_fbSyncedAt', Date.now().toString());
+      render();
+      syncAllDealFolders();
     } else {
-      // Firebase returned empty/null.
-      fbReady = true;
-      if(dealsFromDefaults && dealsEqualDefaults()){
-        console.warn('[fbListener] Firebase empty AND local is just DEFAULTS — refusing to write.');
-        updateSyncStatus('error');
-      } else {
+      // deals_v2 is empty — push current deals up if they're real
+      if(!(dealsFromDefaults && dealsEqualDefaults())){
+        console.log('[fbListener] deals_v2 empty, pushing local deals');
         saveDeals();
-        updateSyncStatus('saved');
       }
     }
+    fbReady = true;
+    updateSyncStatus('saved');
+
+    // Now listen for live per-deal changes from other users
+    fbDealsRoot.on('child_changed', snap => {
+      const incoming = snap.val();
+      if(!incoming||!incoming.id) return;
+      if(_pendingDealWrites.has(incoming.id)||_pendingWrite) return;
+      if(incoming.deleted){
+        deals = deals.filter(d=>d.id!==incoming.id);
+        localStorage.setItem(LS_KEY, JSON.stringify(deals));
+        render();
+        showToast('🗑️ Deal removed: ' + (incoming.address||'#'+incoming.id), 'red');
+        return;
+      }
+      const idx = deals.findIndex(d=>d.id===incoming.id);
+      if(idx>-1){
+        if(editingId===incoming.id){
+          window._pendingFbData = incoming;
+          console.log('[fbListener] Change to deal ' + incoming.id + ' deferred — user editing');
+          return;
+        }
+        deals[idx] = incoming;
+      } else {
+        deals.push(incoming);
+        nextId = Math.max(nextId, incoming.id + 1);
+      }
+      dealsFromDefaults = false;
+      localStorage.setItem(LS_KEY, JSON.stringify(deals));
+      render();
+      showToast('🔄 Deal updated: ' + (incoming.address||'#'+incoming.id).split(',')[0], 'green');
+    });
+
+    fbDealsRoot.on('child_added', snap => {
+      if(!fbReady) return; // skip during initial load
+      const incoming = snap.val();
+      if(!incoming||!incoming.id||incoming.deleted) return;
+      if(_pendingDealWrites.has(incoming.id)||_pendingWrite) return;
+      const exists = deals.find(d=>d.id===incoming.id);
+      if(!exists){
+        deals.push(incoming);
+        nextId = Math.max(nextId, incoming.id + 1);
+        dealsFromDefaults = false;
+        localStorage.setItem(LS_KEY, JSON.stringify(deals));
+        render();
+        showToast('🆕 New deal added: ' + (incoming.address||'#'+incoming.id).split(',')[0], 'green');
+        syncAllDealFolders();
+      }
+    });
+
+    fbDealsRoot.on('child_removed', snap => {
+      const removed = snap.val();
+      if(!removed||!removed.id) return;
+      if(_pendingDealWrites.has(removed.id)||_pendingWrite) return;
+      deals = deals.filter(d=>d.id!==removed.id);
+      localStorage.setItem(LS_KEY, JSON.stringify(deals));
+      render();
+    });
   });
 }
 
