@@ -757,8 +757,7 @@ firebase.initializeApp({
   messagingSenderId: "313594205640",
   appId: "1:313594205640:web:f332efde4bf60ddd985cfd"
 });
-const fbRef = firebase.database().ref('deals');
-const fbDealsRoot = firebase.database().ref('deals_v2');
+const fbDealsRoot = firebase.database().ref('deals');
 let fbReady = false;
 let _pendingDealWrites = new Set();
 const IDB_DB = 'estelaFS'; const IDB_STORE = 'handles';
@@ -3480,7 +3479,7 @@ document.getElementById('navDate').textContent=TODAY.toLocaleDateString('en-US',
 // This satisfies Firebase security rules (auth != null) without requiring login.
 firebase.auth().signInAnonymously().then(async ()=>{
   console.log('[auth] Signed in anonymously');
-  await migrateToV2();
+  await migrateToPerDeal();
   startFirebaseListener();
   startContactsListener();
   startAssessmentsListener();
@@ -3492,25 +3491,32 @@ firebase.auth().signInAnonymously().then(async ()=>{
   render();
 });
 
-async function migrateToV2(){
-  // One-time migration: copy deals from old array path to new per-deal structure
-  const v2Snap = await fbDealsRoot.once('value');
-  if(v2Snap.exists() && v2Snap.numChildren() > 0){
-    console.log('[migration] deals_v2 already has ' + v2Snap.numChildren() + ' deals — skipping migration');
-    return false;
+async function migrateToPerDeal(){
+  if(localStorage.getItem('_fbPerDealMigrated')) return false;
+  const snap = await fbDealsRoot.once('value');
+  const data = snap.val();
+  if(!data) return false;
+  // If data is already an object keyed by deal IDs (not an array), skip
+  if(!Array.isArray(data) && typeof data === 'object'){
+    const keys = Object.keys(data);
+    const looksLikePerDeal = keys.length>0 && keys.every(k=>/^\d+$/.test(k)) && data[keys[0]] && data[keys[0]].id!=null;
+    if(looksLikePerDeal){
+      console.log('[migration] Already per-deal structure (' + keys.length + ' deals) — skipping');
+      localStorage.setItem('_fbPerDealMigrated','done');
+      return false;
+    }
   }
-  const v1Snap = await fbRef.once('value');
-  let v1Data = v1Snap.val();
-  if(!v1Data){ console.log('[migration] No v1 data to migrate'); return false; }
-  if(!Array.isArray(v1Data) && typeof v1Data === 'object') v1Data = Object.values(v1Data);
-  const valid = v1Data.filter(d=>d&&d.id);
-  if(!valid.length){ console.log('[migration] v1 data empty'); return false; }
-  console.log('[migration] Migrating ' + valid.length + ' deals from v1 array to v2 per-deal structure…');
+  // Convert array to per-deal object
+  let arr = Array.isArray(data) ? data : Object.values(data);
+  const valid = arr.filter(d=>d&&d.id);
+  if(!valid.length) return false;
+  console.log('[migration] Converting ' + valid.length + ' deals from array to per-deal structure…');
   const updates = {};
   const ts = Date.now();
   valid.forEach(d=>{ updates[String(d.id)] = Object.assign({}, d, {_lastModified: ts, _lastModifiedBy: 'migration'}); });
   await fbDealsRoot.set(updates);
-  console.log('[migration] ✅ Migration complete — ' + valid.length + ' deals in deals_v2');
+  localStorage.setItem('_fbPerDealMigrated','done');
+  console.log('[migration] ✅ Done — ' + valid.length + ' deals migrated');
   return true;
 }
 
