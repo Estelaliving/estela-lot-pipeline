@@ -1135,12 +1135,8 @@ let nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
 let docsFolderHandle = null;
 let dataFolderHandle = null;
 let _pendingWrite = false;
-// User identity for change tracking
+// User identity for change tracking — set silently from localStorage, ask later if missing
 window._userName = localStorage.getItem('estela_userName') || '';
-if(!window._userName){
-  const name = prompt('Enter your name (for tracking changes):');
-  if(name && name.trim()){ window._userName = name.trim(); localStorage.setItem('estela_userName', window._userName); }
-}
 // Column sort state: { 'Stage Name': 'close'|'price'|'address'|'entered' }
 const SORT_OPTIONS = [{key:'close',label:'Close Date'},{key:'price',label:'Price'},{key:'address',label:'Address'},{key:'entered',label:'Date Entered'}];
 let columnSort = JSON.parse(localStorage.getItem(LS_KEY+'_colSort')||'{}');
@@ -2353,6 +2349,11 @@ function autoSaveIfEditing(){
 })();
 
 async function saveDeal(silent){
+  if(!window._userName){
+    const name=prompt('Enter your name (for tracking changes):');
+    if(name&&name.trim()){window._userName=name.trim();localStorage.setItem('estela_userName',window._userName);}
+    else{window._userName='anonymous';}
+  }
   const address=document.getElementById('f_address').value.trim();
   if(!address){alert('Property address is required.');return;}
   const spvEl=document.getElementById('f_spv').value;
