@@ -21,6 +21,8 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--gray-bg);color:var
 .navbar-date{color:#93C5FD;font-size:12px;}
 .btn-nav{border:none;border-radius:6px;padding:6px 14px;font-size:11px;font-weight:700;cursor:pointer;}
 .btn-add{background:#4FC3F7;color:var(--blue-dark);}
+.sync-warning-badge{background:#FEE2E2;color:#991B1B;font-size:11px;font-weight:700;padding:4px 10px;border-radius:6px;cursor:pointer;animation:pulse-warn 2s infinite;white-space:nowrap;}
+@keyframes pulse-warn{0%,100%{opacity:1;}50%{opacity:.6;}}
 .btn-nav:hover{opacity:.85;}
 .search-box{position:relative;display:flex;align-items:center;}
 .search-input{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:6px 28px 6px 12px;font-size:12px;color:#fff;width:200px;transition:width .2s,background .15s;}
@@ -382,6 +384,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--gray-bg);color:var
     <div class="search-box"><input class="search-input" id="dealSearch" type="text" placeholder="Search deals..." oninput="onDealSearch()"/><span class="search-icon">🔍</span><button class="search-clear" id="searchClear" onclick="clearSearch()" style="display:none;">✕</button></div>
     <div class="navbar-date" id="navDate"></div>
     <button class="btn-nav btn-add" onclick="openAddDeal()">+ Add Deal</button>
+    <span id="syncWarningBadge" class="sync-warning-badge" onclick="openSyncFolderGuide()" style="display:none;" title="Connect sync folder to enable editing">⚠ No Sync Folder</span>
   </div>
 </nav>
 <!-- Hidden status elements (kept for JS compatibility) -->
@@ -742,6 +745,27 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--gray-bg);color:var
   </div>
 </div>
 
+<div class="overlay" id="syncGuideOverlay">
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-header"><h2>Connect Sync Folder</h2><button class="modal-close" onclick="closeOverlay('syncGuideOverlay')">✕</button></div>
+    <div style="padding:20px;font-size:13px;line-height:1.6;">
+      <p style="margin-bottom:12px;"><strong>Before you can add or edit deals, you must connect the shared sync folder.</strong> This ensures all changes are backed up automatically.</p>
+      <div style="background:#DBEAFE;border:1px solid #93C5FD;border-radius:8px;padding:14px;margin-bottom:16px;">
+        <div style="font-weight:700;color:#1D4ED8;margin-bottom:6px;">Required Folder Path:</div>
+        <code style="font-size:12px;background:#fff;padding:6px 10px;border-radius:4px;display:block;word-break:break-all;color:#1a1a2e;">Estela Living &gt; Rafael Celis - Estela Living &gt; Single Family Development &gt; Lot Purchasing &gt; Lot Acquisitions Documents</code>
+      </div>
+      <p style="margin-bottom:8px;"><strong>Steps:</strong></p>
+      <ol style="padding-left:20px;margin-bottom:16px;">
+        <li style="margin-bottom:6px;">Click the <strong>"Sync Folder"</strong> button in the sidebar (or the button below)</li>
+        <li style="margin-bottom:6px;">In the folder picker, navigate to the <strong>Lot Acquisitions Documents</strong> folder shown above</li>
+        <li style="margin-bottom:6px;">Click <strong>"Select Folder"</strong> and grant read/write access when prompted</li>
+      </ol>
+      <p style="font-size:11px;color:#6B7280;margin-bottom:16px;">This folder is synced via OneDrive. Daily backups are saved to a <code>backups/</code> subfolder automatically.</p>
+      <button class="btn btn-primary" style="width:100%;" onclick="closeOverlay('syncGuideOverlay');setDataFolder();">Connect Sync Folder Now</button>
+    </div>
+  </div>
+</div>
+
 <script>
 // ── CONFIG ────────────────────────────────────────────────────────────────────
 const _now = new Date(); const TODAY = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate());
@@ -817,19 +841,34 @@ let nextContactId = Math.max(...contacts.map(c=>c.id), 0) + 1;
 let editingContactId = null;
 let _pendingContactWrite = false;
 
-function saveContacts(){
+function saveContacts(changedContactId){
   localStorage.setItem(CONTACTS_LS_KEY, JSON.stringify(contacts));
   _pendingContactWrite = true;
-  fbContactsRef.set(contacts).then(()=>{_pendingContactWrite=false;}).catch(()=>{_pendingContactWrite=false;});
+  if(changedContactId!=null){
+    const c = contacts.find(x=>x.id===changedContactId);
+    if(c){
+      fbContactsRef.child(String(changedContactId)).set(c)
+        .then(()=>{_pendingContactWrite=false;}).catch(()=>{_pendingContactWrite=false;});
+    } else { _pendingContactWrite=false; }
+  } else {
+    const updates = {};
+    contacts.filter(c=>c).forEach(c=>{ updates[String(c.id)] = c; });
+    fbContactsRef.update(updates)
+      .then(()=>{_pendingContactWrite=false;}).catch(()=>{_pendingContactWrite=false;});
+  }
+}
+function deleteContactFromFirebase(contactId){
+  fbContactsRef.child(String(contactId)).update({deleted:true, _deletedAt:Date.now()}).catch(()=>{});
 }
 
 function startContactsListener(){
   fbContactsRef.on('value', snapshot => {
     if(_pendingContactWrite) return;
     let data = snapshot.val();
-    if(data && !Array.isArray(data) && typeof data === 'object') data = Object.values(data);
-    if(data && Array.isArray(data) && data.length > 0){
-      contacts = data;
+    if(!data) return;
+    if(!Array.isArray(data) && typeof data === 'object') data = Object.values(data);
+    if(Array.isArray(data)){
+      contacts = data.filter(c=>c&&c.id&&!c.deleted);
       nextContactId = Math.max(...contacts.map(c=>c.id), 0) + 1;
       localStorage.setItem(CONTACTS_LS_KEY, JSON.stringify(contacts));
       if(activeTab === 'contacts') renderContacts();
@@ -997,6 +1036,7 @@ function importContactsFromDeals(){
 }
 
 function openAddContact(type){
+  if(!requireSyncFolder()) return;
   editingContactId = null;
   const title = type==='title' ? 'Add Title Company Contact' : 'Add Seller Contact';
   const companyField = type==='title' ? `<div class="form-group full"><label class="form-label">Company Name</label><input class="form-input" id="ct_company" placeholder="e.g. Pioneer Title"/></div>` : '';
@@ -1055,7 +1095,7 @@ function saveContact(){
   } else {
     contacts.push(contact);
   }
-  saveContacts();
+  saveContacts(contact.id);
   closeOverlay('contactModalOverlay');
   renderContacts();
   showToast('Contact saved!', 'green');
@@ -1064,6 +1104,7 @@ function saveContact(){
 function deleteContact(id){
   if(!confirm('Delete this contact?')) return;
   contacts = contacts.filter(c=>c.id!==id);
+  deleteContactFromFirebase(id);
   saveContacts();
   renderContacts();
   showToast('Contact deleted.', 'green');
@@ -1178,12 +1219,12 @@ function saveDeals(changedDealId){
           .catch(()=>{ _pendingDealWrites.delete(changedDealId); updateSyncStatus('error'); });
       }
     } else {
-      // Bulk write — used only for migration/restore, writes each deal individually
+      // Bulk write — merges, never replaces the whole node
       _pendingWrite = true;
       updateSyncStatus('saving');
       const updates = {};
       deals.filter(d=>d).forEach(d=>{ updates[String(d.id)] = Object.assign({}, d, {_lastModified: _ts, _lastModifiedBy: window._userName||'system'}); });
-      fbDealsRoot.set(updates)
+      fbDealsRoot.update(updates)
         .then(()=>{ _pendingWrite = false; localStorage.setItem(LS_KEY+'_fbSyncedAt', String(_ts)); updateSyncStatus('saved'); })
         .catch(()=>{ _pendingWrite = false; updateSyncStatus('error'); });
     }
@@ -1220,6 +1261,9 @@ function updateSyncStatus(state){
     sbEl.textContent='⚠ Error';
     sbEl.className='sb-status warn';
   }
+  // Show/hide sync warning badge in navbar
+  const badge=document.getElementById('syncWarningBadge');
+  if(badge){ badge.style.display = dataFolderHandle ? 'none' : 'inline-block'; }
 }
 async function setDataFolder(){
   if(!window.showDirectoryPicker){showToast('Use Chrome or Edge for sync.','red');return;}
@@ -1335,7 +1379,18 @@ async function restoreFromBackup(filename){
       updateSyncStatus('saving');
       const updates = {};
       deals.filter(d=>d).forEach(d=>{ updates[String(d.id)] = Object.assign({}, d, {_lastModified: t, _lastModifiedBy: window._userName||'restore'}); });
-      await fbDealsRoot.set(updates);
+      // Soft-delete deals in Firebase that aren't in the backup
+      try {
+        const snap = await fbDealsRoot.once('value');
+        const fbData = snap.val() || {};
+        const restoredIds = new Set(deals.filter(d=>d).map(d=>String(d.id)));
+        Object.keys(fbData).forEach(k => {
+          if(!restoredIds.has(k) && fbData[k] && fbData[k].id && !fbData[k].deleted){
+            updates[k] = Object.assign({}, fbData[k], {deleted: true, _lastModified: t, _lastModifiedBy: window._userName||'restore'});
+          }
+        });
+      } catch(e){ console.warn('[restore] Could not soft-delete removed deals:', e); }
+      await fbDealsRoot.update(updates);
       _pendingWrite=false;
       localStorage.setItem(LS_KEY+'_fbSyncedAt',String(t));
       updateSyncStatus('saved');
@@ -1403,7 +1458,7 @@ async function readDealsFromFile(){
         _pendingWrite = true;
         const updates = {};
         deals.filter(d=>d).forEach(d=>{ updates[String(d.id)] = Object.assign({}, d, {_lastModified: t, _lastModifiedBy: 'file-sync'}); });
-        fbDealsRoot.set(updates).then(()=>{
+        fbDealsRoot.update(updates).then(()=>{
           _pendingWrite=false;
           localStorage.setItem(LS_KEY+'_fbSyncedAt', String(t));
           updateSyncStatus('saved');
@@ -1981,7 +2036,20 @@ function populateCatPicker(){
   sel.innerHTML = DOC_CATEGORIES.map(c=>`<option value="${c.key}">${c.icon} ${c.label}</option>`).join('');
   sel.value = pendingCategoryPick;
 }
+function requireSyncFolder(){
+  if(!dataFolderHandle){
+    showToast('⚠ You must connect a Sync Folder before making changes.','red',6000);
+    openSyncFolderGuide();
+    return false;
+  }
+  return true;
+}
+function openSyncFolderGuide(){
+  const overlay=document.getElementById('syncGuideOverlay');
+  if(overlay) overlay.classList.add('open');
+}
 function openAddDeal(){
+  if(!requireSyncFolder()) return;
   editingId=null;pendingAttachments=[];pendingAnalysisFile=null;pendingCategoryPick='contract';
   document.getElementById('editTitle').textContent='Add New Deal';
   document.getElementById('btnDelete').style.display='none';
@@ -2002,6 +2070,7 @@ function openAddDeal(){
 }
 
 function openEdit(id){
+  if(!requireSyncFolder()) return;
   const d=deals.find(x=>x.id===id);if(!d)return;
   editingId=id;pendingAttachments=JSON.parse(JSON.stringify(d.attachments||[]));
   document.getElementById('editTitle').textContent='Edit Deal';
@@ -2386,15 +2455,16 @@ async function saveDeal(silent){
   if(editingId){const i=deals.findIndex(d=>d.id===editingId);if(i>-1)deals[i]=deal;}else deals.push(deal);
   // Sync title company info to contacts directory
   if(deal.titleCompany){
-    const existing=contacts.find(c=>c.type==='title'&&c.company&&c.company.toLowerCase()===deal.titleCompany.toLowerCase());
-    if(existing){
-      if(deal.titleContact) existing.name=deal.titleContact;
-      if(deal.titlePhone) existing.phone=deal.titlePhone;
-      if(deal.titleEmail) existing.email=deal.titleEmail;
-      saveContacts();
+    const existingContact=contacts.find(c=>c.type==='title'&&c.company&&c.company.toLowerCase()===deal.titleCompany.toLowerCase());
+    if(existingContact){
+      if(deal.titleContact) existingContact.name=deal.titleContact;
+      if(deal.titlePhone) existingContact.phone=deal.titlePhone;
+      if(deal.titleEmail) existingContact.email=deal.titleEmail;
+      saveContacts(existingContact.id);
     } else {
-      contacts.push({id:nextContactId++, type:'title', company:deal.titleCompany, name:deal.titleContact||'', phone:deal.titlePhone||'', email:deal.titleEmail||'', address:'', notes:'', linkedDealIds:[]});
-      saveContacts();
+      const newContact={id:nextContactId++, type:'title', company:deal.titleCompany, name:deal.titleContact||'', phone:deal.titlePhone||'', email:deal.titleEmail||'', address:'', notes:'', linkedDealIds:[]};
+      contacts.push(newContact);
+      saveContacts(newContact.id);
     }
   }
   saveDeals(deal.id);render();
@@ -2405,7 +2475,7 @@ async function saveDeal(silent){
   if(docsFolderHandle&&deal.stage!=='Cancelled'&&deal.stage!=='Closed / Purchased') createDealFolder(deal.address);
 }
 
-function confirmDelete(){const d=deals.find(x=>x.id===editingId);if(!d)return;document.getElementById('confirmName').textContent=d.address;document.getElementById('confirmOverlay').classList.add('open');}
+function confirmDelete(){if(!requireSyncFolder())return;const d=deals.find(x=>x.id===editingId);if(!d)return;document.getElementById('confirmName').textContent=d.address;document.getElementById('confirmOverlay').classList.add('open');}
 function deleteDealConfirmed(){const delId=editingId;deals=deals.filter(d=>d.id!==delId);editingId=null;window._pendingFbData=null;deleteDealFromFirebase(delId);saveDeals();closeOverlay('confirmOverlay');closeOverlay('editOverlay');render();showToast('Deal deleted.');}
 
 function setFilter(f){activeFilter=f;render();}
@@ -3612,6 +3682,7 @@ function startFirebaseListener(){
 
 Promise.all([loadFolderHandle(), loadDataFolder()]).then(()=>{
   render();
+  updateSyncStatus(dataFolderHandle ? 'loaded' : 'error');
   setTimeout(()=>performDailyBackupIfNeeded(), 3000);
   setTimeout(()=>syncAllDealFolders(), 5000);
 });
