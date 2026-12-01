@@ -1172,35 +1172,11 @@ const DOC_CATEGORIES = [
 ];
 function catByKey(k){return DOC_CATEGORIES.find(c=>c.key===k)||DOC_CATEGORIES[DOC_CATEGORIES.length-1];}
 function attCat(a){return a.category||'other';}
-const DEFAULTS = [
-  {id:1,stage:'Due Diligences',address:'00 SW 39th Ter (3507-008-022), Ocala, FL 34476',parcel:'3507-008-022',amount:58000,spv:'Estela Specs 9 LLC',close:'2026-04-16',escrow:'2026-03-31',escrowPaid:false,dd:'2026-04-05',notes:'Escrow overdue (due Mar 31). DD expires Apr 5. Cathy Morrison Title 863-732-8485.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:3,stage:'Due Diligences',address:'00 SW 111th Pl (3579-003-056), Ocala, FL 34476',parcel:'3579-003-056',amount:75000,spv:'Estela Specs 9 LLC',close:'2026-04-21',escrow:'2026-04-04',escrowPaid:false,dd:'2026-04-11',notes:'Executed contract Apr 1. Escrow due Apr 4. DD expires Apr 11. Brick City Title.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:4,stage:'Permitting',address:'17 Bonnie Ln, Palm Coast, FL 32137',parcel:'07-11-31-7017-00030-0190',amount:70500,spv:'Estela Specs 7 LLC',close:'2026-04-17',escrow:'2026-03-28',escrowPaid:true,dd:'2026-03-30',notes:'Escrow paid Apr 1. DD expires Mar 30.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:5,stage:'Permitting',address:'19 Bonnie Ln, Palm Coast, FL 32137',parcel:'07-11-31-7017-00030-0180',amount:70500,spv:'Estela Specs 2 LLC',close:'2026-04-17',escrow:'2026-03-28',escrowPaid:true,dd:'2026-03-30',notes:'Escrow paid Apr 1. DD expires Mar 30.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:6,stage:'Permitting',address:'21 Bonnie Ln, Palm Coast, FL 32137',parcel:'07-11-31-7017-00030-0170',amount:70500,spv:'Estela Specs 7 LLC',close:'2026-04-17',escrow:'2026-03-28',escrowPaid:true,dd:'2026-03-30',notes:'Escrow paid Apr 1. DD expires Mar 30.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:7,stage:'Permitting',address:'47 Louisiana Dr #11, Palm Coast, FL 32137',parcel:'07-11-31-7037-01060-0110',amount:71500,spv:'Estela Specs 2 LLC',close:'2026-04-24',escrow:'2026-03-30',escrowPaid:true,dd:'2026-04-05',notes:'Escrow paid Apr 1. DD expires Apr 5.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:8,stage:'Permitting',address:'0 SW 107th ST (3506-017-028), Ocala, FL 34476',parcel:'3506-017-028',amount:66500,spv:'Estela Specs 1 LLC',close:'2026-04-16',escrow:'2026-03-25',escrowPaid:true,dd:'2026-03-29',notes:'DD period expired.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:9,stage:'Permitting',address:'98 Lee Dr, Palm Coast, FL 32137',parcel:'07-11-31-7037-01440-0190',amount:73000,spv:'Estela Specs 6 LLC',close:'2026-04-30',escrow:'2026-03-27',escrowPaid:true,dd:'2026-04-03',notes:'',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:10,stage:'Permitting',address:'0 SW 110th ST (3579-002-029), Ocala, FL 34476',parcel:'3579-002-029',amount:74900,spv:'Estela Specs 9 LLC',close:'2026-04-10',escrow:'2026-03-18',escrowPaid:true,dd:'',notes:'Extended to Apr 10.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:11,stage:'Permitting',address:'2 Wateing Pl, Palm Coast, FL 32164',parcel:'07-11-31-7019-00230-0060',amount:69000,spv:'Estela Specs 9 LLC',close:'2026-04-03',escrow:'2026-03-20',escrowPaid:true,dd:'',notes:'Not closing yet, waiting on power of attorney.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:12,stage:'Closed / Purchased',address:'56 Barkley Ln, Palm Coast, FL 32137',parcel:'07-11-31-7012-00180-0590',amount:77000,spv:'Estela Specs 9 LLC',close:'2026-04-03',escrow:'2026-03-11',escrowPaid:true,dd:'',notes:'',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:13,stage:'Closed / Purchased',address:'8 Lewisdale Pl, Palm Coast, FL 32137',parcel:'07-11-31-7037-01190-0020',amount:76000,spv:'Estela Specs 9 LLC',close:'2026-04-07',escrow:'2026-03-11',escrowPaid:true,dd:'',notes:'',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:14,stage:'Permitting',address:'3 Lansing Ln, Palm Coast, FL 32137',parcel:'07-11-31-7037-00490-0020',amount:71000,spv:'Estela Specs 9 LLC',close:'2026-04-10',escrow:'2026-03-18',escrowPaid:true,dd:'',notes:'',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:15,stage:'Due Diligences',address:'160 Laramie Dr, Palm Coast, FL 32137',parcel:'SEC 37 BL 55 LT 5',amount:77000,spv:'Estela Specs 2 LLC',close:'2026-04-29',escrow:'2026-04-07',escrowPaid:false,dd:'2026-04-10',notes:'Earnest money due Apr 7. DD expires Apr 10.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:16,stage:'Under Contract (Escrow)',address:'68 Lake Success Dr, Palm Coast, FL 32137',parcel:'SEC 37 BL 83 LT 3',amount:70000,spv:'Estela Specs 7 LLC',close:'2026-04-30',escrow:'2026-04-08',escrowPaid:false,dd:'2026-04-11',notes:'Escrow due Apr 8. DD expires Apr 11. Pioneer Title - Karen Alford.',attachments:[],managerApproval:false,_patchedTo:2},
-  {id:17,stage:'Due Diligences',address:'00 SW 41 Ave (3578-009-006), Ocala, FL 34476',parcel:'3578-009-006',amount:67500,spv:'Estela Specs 9 LLC',close:'2026-04-30',escrow:'2026-04-06',escrowPaid:false,dd:'2026-04-13',notes:'Escrow $1,000 due Apr 6. DD expires Apr 13. All American Land Title - Heather Walstrom hwalstrom@aalandtitle.com.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:18,stage:'Due Diligences',address:'00 SW 110th Ln (3579-003-017), Ocala, FL 34476',parcel:'3579-003-017',amount:75000,spv:'Estela Specs 1 LLC',close:'2026-04-28',escrow:'2026-04-08',escrowPaid:false,dd:'2026-04-13',notes:'Escrow $1,000 due Apr 8. DD expires Apr 13. MLS Title - Janet Diiiorio Janet@mlstitleocala.com 352-509-3044.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:19,stage:'Under Contract (Escrow)',address:'00 SW 41st Ave (3578-030-017), Ocala, FL 34476',parcel:'3578-030-017',amount:70000,spv:'Estela Specs 1 LLC',close:'2026-04-27',escrow:'2026-04-08',escrowPaid:false,dd:'2026-04-16',notes:'Assignment contract (2-parcel deal w/ 3579-003-081). Escrow $1,000 due Apr 8. DD expires Apr 16. Atlas Title - Molly.',attachments:[],lotWalkthrough:true,managerApproval:true,_patchedTo:2},
-  {id:20,stage:'Cancelled',address:'00 SW 112th St (3579-003-081), Ocala, FL 34476',parcel:'3579-003-081',amount:70000,spv:'Estela Specs 1 LLC',close:'2026-04-27',escrow:'2026-04-08',escrowPaid:false,dd:'2026-04-16',notes:'Assignment contract (2-parcel deal w/ 3578-030-017). Cancelled.',attachments:[],lotWalkthrough:true,_patchedTo:2},
-  {id:21,stage:'Under Contract (Escrow)',address:'106 Ramblewood Dr, Palm Coast, FL 32164',parcel:'',amount:65000,spv:'Estela Specs 2 LLC',close:'2026-05-08',escrow:'2026-04-10',escrowPaid:false,dd:'2026-04-18',notes:'Assigned from Panhandle Property Solutions. Escrow $1,000 due Apr 10. DD expires Apr 18. Baldwin Park Title.',attachments:[],_patchedTo:2},
-];
-
 // ── STATE ─────────────────────────────────────────────────────────────────────
-// Track whether the current `deals` came from hardcoded DEFAULTS vs a real persisted source.
-// MUST be declared before loadDeals() runs (loadDeals writes to this).
-let dealsFromDefaults = false;
-let deals = loadDeals(), activeFilter = 'All', editingId = null, pendingAttachments = [];
-let nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
+// Firebase is the single source of truth. localStorage is only a read cache.
+let deals = [], activeFilter = 'All', editingId = null, pendingAttachments = [];
+let nextId = 1;
+let _fbInitialLoadDone = false;
 let docsFolderHandle = null;
 let dataFolderHandle = null;
 let _pendingWrite = false;
@@ -1210,31 +1186,21 @@ window._userName = localStorage.getItem('estela_userName') || '';
 const SORT_OPTIONS = [{key:'close',label:'Close Date'},{key:'price',label:'Price'},{key:'address',label:'Address'},{key:'entered',label:'Date Entered'}];
 let columnSort = JSON.parse(localStorage.getItem(LS_KEY+'_colSort')||'{}');
 
-function loadDeals(){
+function loadDealsFromCache(){
   try{
     const s=localStorage.getItem(LS_KEY);
-    if(s){ dealsFromDefaults = false; return JSON.parse(s); }
+    if(s){ return JSON.parse(s).filter(d=>d&&d.id); }
   }catch(e){}
-  dealsFromDefaults = true;
-  return JSON.parse(JSON.stringify(DEFAULTS));
-}
-// Hash-identity check: does the current in-memory array match the hardcoded DEFAULTS exactly?
-function dealsEqualDefaults(){
-  try{
-    const a = deals.map(d=>({...d})); a.forEach(d=>{delete d._patchedTo;});
-    const b = DEFAULTS.map(d=>({...d})); b.forEach(d=>{delete d._patchedTo;});
-    return JSON.stringify(a)===JSON.stringify(b);
-  }catch(e){ return false; }
+  return [];
 }
 function saveDeals(changedDealId){
-  if(dealsFromDefaults && dealsEqualDefaults()){
-    console.warn('[saveDeals] Blocked: deals still match DEFAULTS.');
+  if(!_fbInitialLoadDone){
+    console.warn('[saveDeals] Blocked: Firebase has not loaded yet.');
     return;
   }
   const _ts = Date.now();
   localStorage.setItem(LS_KEY,JSON.stringify(deals));
   localStorage.setItem(LS_KEY+'_savedAt', String(_ts));
-  dealsFromDefaults = false;
   if(fbReady){
     if(changedDealId!=null){
       // Per-deal write — only touches this one deal's path
@@ -1399,7 +1365,6 @@ async function restoreFromBackup(filename){
     if(!loadedDeals.length) return {ok:false, error:'Backup is empty'};
     deals=loadedDeals;
     nextId=Math.max(...deals.map(d=>d.id),0)+1;
-    dealsFromDefaults=false;
     const t=Date.now();
     localStorage.setItem(LS_KEY,JSON.stringify(deals));
     localStorage.setItem(LS_KEY+'_savedAt',String(t));
@@ -1478,7 +1443,6 @@ async function readDealsFromFile(){
     if(Array.isArray(parsed)&&parsed.length>0){
       deals=parsed;
       nextId=Math.max(...deals.map(d=>d.id),0)+1;
-      dealsFromDefaults = false; // Real data from disk — mark as authoritative
       // Stamp timestamps so the Firebase listener treats this as newer than cloud state
       const t = Date.now();
       localStorage.setItem(LS_KEY,JSON.stringify(deals));
@@ -1922,6 +1886,11 @@ function sortLabel(stageName){
 }
 
 function render(){
+  if(!_fbInitialLoadDone && deals.length===0){
+    const app=document.getElementById('app');
+    if(app) app.innerHTML='<div style="text-align:center;padding:60px 20px;color:#6B7280;font-size:16px;">Loading deals from cloud...</div>';
+    return;
+  }
   const scrollPos={};
   document.querySelectorAll('.stage-body[data-stage]').forEach(el=>{scrollPos[el.dataset.stage]=el.scrollTop;});
   const active=deals.filter(d=>d.stage!=='Cancelled'&&d.stage!=='Closed / Purchased');
@@ -2543,7 +2512,6 @@ function closeOverlay(id){
         deals.push(incoming);
         nextId = Math.max(nextId, incoming.id + 1);
       }
-      dealsFromDefaults = false;
       localStorage.setItem(LS_KEY, JSON.stringify(deals));
       render();
       showToast('🔄 Deal updated: ' + (incoming.address||'').split(',')[0],'green');
@@ -3586,7 +3554,11 @@ firebase.auth().signInAnonymously().then(async ()=>{
 }).catch(err=>{
   console.error('[auth] Anonymous sign-in failed:', err);
   updateSyncStatus('error');
-  showToast('⚠ Cloud sync unavailable — working offline','red');
+  // Offline fallback: load from localStorage cache
+  deals = loadDealsFromCache();
+  nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
+  _fbInitialLoadDone = true;
+  showToast('Cloud sync unavailable — showing cached data','red',5000);
   render();
 });
 
@@ -3620,38 +3592,35 @@ async function migrateToPerDeal(){
 }
 
 function startFirebaseListener(){
-  // Listen to individual deal changes — a write to deals_v2/{id} fires only for that deal
+  // Firebase is the single source of truth. No merging with localStorage.
+  let _childListenersReady = false;
   fbDealsRoot.once('value', snapshot => {
     const data = snapshot.val();
     if(data && typeof data === 'object'){
-      const fbDeals = Object.values(data).filter(d=>d&&d.id&&!d.deleted);
-      console.log('[fbListener] Initial sync: ' + fbDeals.length + ' deals from Firebase (local had ' + deals.length + ')');
-      // Merge: take Firebase version for each deal, keeping any local-only deals
-      const fbMap = new Map(fbDeals.map(d=>[d.id, d]));
-      const localMap = new Map(deals.filter(d=>d).map(d=>[d.id, d]));
-      const merged = [];
-      // All Firebase deals win (they're the shared truth)
-      fbMap.forEach((d, id) => merged.push(d));
-      // Add any local-only deals not in Firebase (edge case: offline-created deals)
-      localMap.forEach((d, id) => { if(!fbMap.has(id)) merged.push(d); });
-      deals = merged;
-      nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
-      dealsFromDefaults = false;
-      localStorage.setItem(LS_KEY, JSON.stringify(deals));
-      localStorage.setItem(LS_KEY+'_fbSyncedAt', Date.now().toString());
-      render();
-      syncAllDealFolders();
+      deals = Object.values(data).filter(d=>d&&d.id&&!d.deleted);
+      // De-duplicate by ID (keep highest _lastModified)
+      const byId = new Map();
+      deals.forEach(d => {
+        const existing = byId.get(d.id);
+        if(!existing || (d._lastModified||0) > (existing._lastModified||0)) byId.set(d.id, d);
+      });
+      deals = Array.from(byId.values());
+      console.log('[fbListener] Loaded ' + deals.length + ' deals from Firebase');
     } else {
-      // deals_v2 is empty — push current deals up if they're real
-      if(!(dealsFromDefaults && dealsEqualDefaults())){
-        console.log('[fbListener] deals_v2 empty, pushing local deals');
-        saveDeals();
-      }
+      deals = [];
+      console.log('[fbListener] No deals in Firebase');
     }
+    nextId = Math.max(...deals.map(d=>d.id), 0) + 1;
+    _fbInitialLoadDone = true;
     fbReady = true;
+    localStorage.setItem(LS_KEY, JSON.stringify(deals));
+    localStorage.setItem(LS_KEY+'_fbSyncedAt', Date.now().toString());
     updateSyncStatus('saved');
+    render();
+    syncAllDealFolders();
 
-    // Now listen for live per-deal changes from other users
+    // Now attach live listeners — child_added fires for all existing children,
+    // so we guard with _childListenersReady which we set AFTER attaching.
     fbDealsRoot.on('child_changed', snap => {
       const incoming = snap.val();
       if(!incoming||!incoming.id) return;
@@ -3660,7 +3629,7 @@ function startFirebaseListener(){
         deals = deals.filter(d=>d.id!==incoming.id);
         localStorage.setItem(LS_KEY, JSON.stringify(deals));
         render();
-        showToast('🗑️ Deal removed: ' + (incoming.address||'#'+incoming.id), 'red');
+        showToast('Deal removed: ' + (incoming.address||'#'+incoming.id), 'red');
         return;
       }
       const idx = deals.findIndex(d=>d.id===incoming.id);
@@ -3675,27 +3644,23 @@ function startFirebaseListener(){
         deals.push(incoming);
         nextId = Math.max(nextId, incoming.id + 1);
       }
-      dealsFromDefaults = false;
       localStorage.setItem(LS_KEY, JSON.stringify(deals));
       render();
-      showToast('🔄 Deal updated: ' + (incoming.address||'#'+incoming.id).split(',')[0], 'green');
+      showToast('Deal updated: ' + (incoming.address||'#'+incoming.id).split(',')[0], 'green');
     });
 
     fbDealsRoot.on('child_added', snap => {
-      if(!fbReady) return; // skip during initial load
+      if(!_childListenersReady) return;
       const incoming = snap.val();
       if(!incoming||!incoming.id||incoming.deleted) return;
       if(_pendingDealWrites.has(incoming.id)||_pendingWrite) return;
-      const exists = deals.find(d=>d.id===incoming.id);
-      if(!exists){
-        deals.push(incoming);
-        nextId = Math.max(nextId, incoming.id + 1);
-        dealsFromDefaults = false;
-        localStorage.setItem(LS_KEY, JSON.stringify(deals));
-        render();
-        showToast('🆕 New deal added: ' + (incoming.address||'#'+incoming.id).split(',')[0], 'green');
-        syncAllDealFolders();
-      }
+      if(deals.find(d=>d.id===incoming.id)) return;
+      deals.push(incoming);
+      nextId = Math.max(nextId, incoming.id + 1);
+      localStorage.setItem(LS_KEY, JSON.stringify(deals));
+      render();
+      showToast('New deal added: ' + (incoming.address||'#'+incoming.id).split(',')[0], 'green');
+      syncAllDealFolders();
     });
 
     fbDealsRoot.on('child_removed', snap => {
@@ -3706,6 +3671,9 @@ function startFirebaseListener(){
       localStorage.setItem(LS_KEY, JSON.stringify(deals));
       render();
     });
+
+    // Set AFTER attaching so child_added skips the initial replay
+    _childListenersReady = true;
   });
 }
 
