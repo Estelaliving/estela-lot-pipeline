@@ -3632,7 +3632,11 @@ function lnClassify(){
     const early = LN_EARLY_STAGES.includes(d.stage);
     if(!secured && !early) return;
     const ms = String(d.msHouseNum||'').trim();
-    if(ms && baseline.has(ms)) return;                 // already counted in the plan's starting inventory
+    // A MarkSystems house that existed on the plan date was counted as owned inventory in the plan.
+    // If its lot is already bought (Permitting or Closed), skip it. If the lot is still being bought,
+    // count it in its close month and add it to that month's plan too, so the gap math stays right.
+    const inBaseline = !!ms && baseline.has(ms);
+    if(inBaseline && (d.stage === 'Permitting' || d.stage === 'Closed / Purchased' || !secured)) return;
     const closeMk = lnMonthKey(d.close);
     // Lots bought before the plan period are only counted if they were bought shortly before the
     // plan date and are not yet houses in MarkSystems (so the plan's starting inventory missed them).
@@ -3655,7 +3659,7 @@ function lnClassify(){
     if(company === 'NONE') flags.push('No SPV assigned');
     if(!LN_COMMUNITIES.find(c => c.key === community)) flags.push('No scattered-lot community');
     if(company === 'S9' && plan.specs9LastMonth && month > plan.specs9LastMonth) flags.push('After Specs 9 last purchase month ('+lnMonthLabel(plan.specs9LastMonth)+')');
-    out.push({deal:d, secured, early, company, community, month, flags,
+    out.push({deal:d, secured, early, company, community, month, flags, inBaseline,
       counts: (company==='EL'||company==='S9') && !!LN_COMMUNITIES.find(c=>c.key===community) && month>=first && month<=last});
   });
   return out;
@@ -3685,6 +3689,7 @@ function renderLotNeed(){
     items.filter(it => it.counts && it.company === co.key && it.community === cm.key).forEach(it => {
       const i = months.indexOf(it.month);
       if(i < 0) return;
+      if(it.inBaseline) p[i]++;            // plan counted this lot as owned; it is really bought this month
       if(it.secured) s[i]++; else e[i]++;
     });
     rows.push({key, co, cm, p, s, e});
@@ -3755,11 +3760,11 @@ function renderLotNeed(){
   if(!listed.length) h += `<tr><td colspan="7" class="ln-left" style="color:#6B7280;padding:14px;">No deals in progress for the plan period.</td></tr>`;
   listed.forEach(it => {
     const cm = LN_COMMUNITIES.find(c => c.key === it.community);
-    const as = !it.counts ? '<span class="ln-tag grey">Not counted</span>' : it.secured ? '<span class="ln-tag green">Secured</span>' : '<span class="ln-tag orange">Early stage</span>';
+    const as = !it.counts ? '<span class="ln-tag grey">Not counted</span>' : it.secured ? '<span class="ln-tag green">Secured</span>'+(it.inBaseline?' <span class="ln-tag grey" title="Already a house in MarkSystems on the plan date, so the plan counted it as owned. Added to that month\'s plan as well.">in plan inventory</span>':'') : '<span class="ln-tag orange">Early stage</span>';
     h += `<tr class="ln-click" onclick="openEdit(${it.deal.id})"><td class="ln-left">${esc_((it.deal.address||'').split(',')[0])}${it.deal.msHouseNum?` <span class="card-ms">MS ${esc_(it.deal.msHouseNum)}</span>`:''}</td><td class="ln-left">${esc_(it.deal.stage)}</td><td class="ln-left">${esc_(it.deal.spv||'—')}</td><td class="ln-left">${cm?cm.code+' · '+cm.label:'—'}</td><td>${it.month?lnMonthLabel(it.month):'—'}</td><td class="ln-left">${as}</td><td class="ln-left ln-flag">${it.flags.map(esc_).join('<br>')}</td></tr>`;
   });
   h += `</tbody></table></div>
-  <div class="ln-note">How it counts: a deal from <b>Under Contract</b> through <b>Closed / Purchased</b> is <i>secured</i> in the month of its close date (a passed close date moves to this month); <b>Rafael Initial Approval</b> and <b>Offer Letter</b> deals show as <i>early stage</i>. Only Estela Living and Estela Specs 9 deals in MO, OW, PC or RH count. Lots already in MarkSystems on the plan date are part of the plan's starting inventory, so their MS house numbers are not counted again. Colors compare cumulative secured lots with cumulative planned lots, so lots bought early carry forward.</div>`;
+  <div class="ln-note">How it counts: a deal from <b>Under Contract</b> through <b>Closed / Purchased</b> is <i>secured</i> in the month of its close date (a passed close date moves to this month); <b>Rafael Initial Approval</b> and <b>Offer Letter</b> deals show as <i>early stage</i>. Only Estela Living and Estela Specs 9 deals in MO, OW, PC or RH count. A lot that already had a MarkSystems house on the plan date was counted as owned in the plan: once bought (Permitting or Closed) it is not counted again; while still being bought it counts in its close month and is added to that month's plan. Colors compare cumulative secured lots with cumulative planned lots, so lots bought early carry forward.</div>`;
   el.innerHTML = h;
 }
 function esc_(v){ return String(v==null?'':v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
@@ -3838,7 +3843,7 @@ function lnExportXlsx(){
     LN_COMPANIES.forEach(co => LN_COMMUNITIES.forEach(cm => {
       const key = co.key+'|'+cm.key;
       const vals = months.map((m,i) => {
-        if(kind==='Planned') return Number((plan.rows[key]||[])[i])||0;
+        if(kind==='Planned') return (Number((plan.rows[key]||[])[i])||0) + items.filter(it => it.counts && it.inBaseline && it.company===co.key && it.community===cm.key && it.month===m).length;
         return items.filter(it => it.counts && it.company===co.key && it.community===cm.key && it.month===m && (kind==='Secured'?it.secured:!it.secured)).length;
       });
       grid.push([co.label+' — '+kind, cm.code+' · '+cm.label, ...vals, vals.reduce((a,b)=>a+b,0)]);
