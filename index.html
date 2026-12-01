@@ -401,6 +401,38 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--gray-bg);color:var
   .report-print-btn,.modal-footer,.modal-close{display:none!important;}
   .modal-header{border-radius:0!important;}
 }
+/* Lot Need Tracker */
+.ln-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:16px 24px 0;flex-wrap:wrap;}
+.ln-title{font-size:18px;font-weight:700;color:var(--blue-dark);}
+.ln-sub{font-size:11px;color:var(--text-light);margin-top:2px;max-width:820px;}
+.ln-actions{display:flex;gap:8px;flex-wrap:wrap;}
+.ln-btn{background:#fff;border:1px solid var(--gray-border);border-radius:6px;padding:7px 12px;font-size:12px;font-weight:600;cursor:pointer;color:var(--text);}
+.ln-btn:hover{border-color:var(--blue-mid);color:var(--blue-mid);}
+.ln-btn.primary{background:var(--blue-mid);color:#fff;border-color:var(--blue-mid);}
+.ln-legend{padding:6px 24px;font-size:11px;color:var(--text);display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.ln-chip{display:inline-block;width:12px;height:12px;border-radius:3px;margin-left:8px;}
+.ln-chip.ok,.ln-cell.ok{background:#DCFCE7;}.ln-chip.short,.ln-cell.short{background:#FEE2E2;}.ln-chip.ahead,.ln-cell.ahead{background:#DBEAFE;}
+.ln-table-wrap{margin:6px 24px 14px;overflow-x:auto;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.07);}
+.ln-table{border-collapse:collapse;width:100%;font-size:12px;}
+.ln-table th{background:var(--blue-dark);color:#fff;font-weight:600;padding:7px 6px;text-align:center;white-space:nowrap;font-size:11px;}
+.ln-table td{border-bottom:1px solid #EEF0F3;padding:6px;text-align:center;white-space:nowrap;}
+.ln-table .ln-left{text-align:left;}
+.ln-table .ln-co{font-weight:700;color:var(--blue-dark);vertical-align:top;border-right:1px solid #EEF0F3;}
+.ln-table th.ln-cur{background:#2E75B6;}
+.ln-cell.ln-cur{outline:2px solid #2E75B6;outline-offset:-2px;}
+.ln-num{font-variant-numeric:tabular-nums;}.ln-num.neg{color:var(--red-alert);font-weight:700;}.ln-num.pos{color:var(--green-ok);}
+.ln-early{color:var(--orange);font-size:10px;margin-left:2px;}
+.ln-dash{color:#C4C9D1;}
+.ln-sub-row td{background:#F4F6F9;font-weight:600;}
+.ln-in{width:42px;padding:3px;border:1px solid var(--gray-border);border-radius:4px;text-align:center;font-size:12px;}
+.ln-section-title{padding:6px 24px 0;font-weight:700;color:var(--blue-dark);font-size:14px;}
+.ln-deals td{white-space:normal;}
+.ln-click{cursor:pointer;}.ln-click:hover td{background:#F8FAFC;}
+.ln-flag{color:var(--red-alert);font-size:11px;}
+.ln-tag{font-size:10px;font-weight:700;border-radius:4px;padding:2px 6px;}
+.ln-tag.green{background:#DCFCE7;color:#166534;}.ln-tag.orange{background:#FFEDD5;color:#9A3412;}.ln-tag.grey{background:#F3F4F6;color:#6B7280;}
+.ln-note{margin:0 24px 30px;font-size:11px;color:var(--text-light);line-height:1.5;}
+@media print{#lotNeedApp .ln-actions{display:none!important;}}
 </style>
 </head>
 <body>
@@ -408,6 +440,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--gray-bg);color:var
   <div class="navbar-brand"><div class="dot"></div>Estela Living LLC &nbsp;·&nbsp; Deal Pipeline</div>
   <div class="nav-tabs">
     <button class="nav-tab active" onclick="switchTab('pipeline')" id="tabPipeline">Deal Pipeline</button>
+    <button class="nav-tab" onclick="switchTab('lotneed')" id="tabLotNeed">Lot Need</button>
     <button class="nav-tab" onclick="switchTab('contacts')" id="tabContacts">Contacts</button>
   </div>
   <div class="navbar-right">
@@ -474,6 +507,7 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--gray-bg);color:var
   <div class="main-content">
     <div id="app"></div>
     <div id="contactsApp" style="display:none;"></div>
+    <div id="lotNeedApp" style="display:none;"></div>
   </div>
 </div>
 <!-- CONTACT ADD/EDIT MODAL -->
@@ -856,9 +890,12 @@ function switchTab(tab){
   activeTab = tab;
   document.getElementById('tabPipeline').classList.toggle('active', tab==='pipeline');
   document.getElementById('tabContacts').classList.toggle('active', tab==='contacts');
+  document.getElementById('tabLotNeed').classList.toggle('active', tab==='lotneed');
   document.getElementById('app').style.display = tab==='pipeline' ? '' : 'none';
   document.getElementById('contactsApp').style.display = tab==='contacts' ? '' : 'none';
+  document.getElementById('lotNeedApp').style.display = tab==='lotneed' ? '' : 'none';
   if(tab==='contacts') renderContacts();
+  if(tab==='lotneed') renderLotNeed();
 }
 
 // ── CONTACTS ─────────────────────────────────────────────────────────────────
@@ -1925,6 +1962,7 @@ function render(){
   html+='</div>';
   document.getElementById('app').innerHTML=html;
   document.querySelectorAll('.stage-body[data-stage]').forEach(el=>{if(scrollPos[el.dataset.stage])el.scrollTop=scrollPos[el.dataset.stage];});
+  if(activeTab==='lotneed' && !lnEditMode) renderLotNeed();
 }
 
 function renderCard(d,s){
@@ -3508,6 +3546,315 @@ function exportCoordinatesXlsx(){
   showToast('Property Coordinates exported to Excel','green');
 }
 
+// ── LOT NEED TRACKER ──────────────────────────────────────────────────────────
+// Lots the scattered-lot plan says to buy (company × community × month) against
+// the deals in this pipeline. The plan lives in Firebase at /lotPlan; until one is
+// saved there, LOT_PLAN_DEFAULT (Scattered Lot Purchase Need, Dec 1, 2026) is used.
+const LN_COMPANIES = [
+  {key:'EL', label:'Estela Living', spv:'Estela Living LLC'},
+  {key:'S9', label:'Estela Specs 9', spv:'Estela Specs 9 LLC'},
+];
+const LN_COMMUNITIES = [
+  {key:'002', code:'MO', label:'Marion Oaks'},
+  {key:'003', code:'OW', label:'Ocala Waterways'},
+  {key:'004', code:'PC', label:'Palm Coast'},
+  {key:'007', code:'RH', label:'Rolling Hills'},
+];
+const LN_SECURED_STAGES = ['Under Contract (Escrow)','Due Diligences','Clear to Close','Permitting','Closed / Purchased'];
+const LN_EARLY_STAGES = ['Rafael Initial Approval','Offer Letter'];
+const LOT_PLAN_DEFAULT = {
+  source: 'Scattered Lot Purchase Need by Company 12.01.26.xlsx — Purchase Plan tab (current pace, 6 months of supply)',
+  asOf: '2026-12-01',
+  months: ['2026-12','2027-01','2027-02','2027-03','2027-04','2027-05','2027-06','2027-07','2027-08','2027-09','2027-10','2027-11','2027-12'],
+  specs9LastMonth: '2027-02',
+  rows: {
+    'EL|002':[2,3,2,3,3,2,3,3,2,3,3,2,3],
+    'EL|003':[0,0,2,1,2,1,2,1,2,1,2,1,2],
+    'EL|004':[0,0,0,0,0,1,3,3,3,3,3,3,3],
+    'EL|007':[0,1,1,1,1,1,1,1,1,1,1,1,1],
+    'S9|002':[3,0,0,0,0,0,0,0,0,0,0,0,0],
+    'S9|003':[0,0,0,0,0,0,0,0,0,0,0,0,0],
+    'S9|004':[4,0,0,0,0,0,0,0,0,0,0,0,0],
+    'S9|007':[0,0,0,0,0,0,0,0,0,0,0,0,0],
+  },
+  // MarkSystems houses (MO, OW, PC, RH, JF) not settled on the as-of date. The plan already
+  // counts them as inventory, so deals carrying these MS house numbers are not counted again.
+  baselineHouses: ['00200172','00200189','00200190','00200192','00200195','00200196','00200197','00200204','00200252','00200256','00200263','00200269','00200270','00200271','00200290','00200291','00200292','00200293','00200294','00300233','00300236','00300242','00300245','00300247','00300250','00300251','00300254','00300260','00300261','00300266','00300267','00300272','00300273','00300295','00300298','00300299','00400178','00400208','00400213','00400216','00400217','00400218','00400219','00400222','00400223','00400229','00400230','00400232','00400234','00400235','00400236','00400237','00400238','00400239','00400240','00400243','00400244','00400249','00400253','00400255','00400257','00400258','00400259','00400262','00400265','00400268','00400277','00400279','00400282','00400284','00400285','00400286','00400288','00400289','00400301','00400303','00500152','00500156','00700274','00700275','00700276','00700280','00700281','00700283','00700287'],
+};
+const fbLotPlanRef = firebase.database().ref('lotPlan');
+var lotPlan = null;          // plan saved in Firebase (null = use default)
+var lnEditMode = false;
+var lnDraft = null;
+
+function lnPlan(){ return lotPlan && lotPlan.rows ? lotPlan : LOT_PLAN_DEFAULT; }
+function startLotPlanListener(){
+  fbLotPlanRef.on('value', snap => {
+    const v = snap.val();
+    lotPlan = (v && v.rows && v.months) ? v : null;
+    if(activeTab==='lotneed' && !lnEditMode) renderLotNeed();
+  }, err => console.warn('[lotPlan] listener error', err));
+}
+function lnRecentCutoff(plan){
+  const a = new Date((plan.asOf || LOT_PLAN_DEFAULT.asOf) + 'T00:00:00');
+  a.setDate(a.getDate() - 45);
+  return a.toISOString().slice(0,10);
+}
+function lnMonthKey(dateStr){ return dateStr ? String(dateStr).slice(0,7) : ''; }
+function lnMonthLabel(mk){
+  const [y,m] = mk.split('-').map(Number);
+  return new Date(y, m-1, 1).toLocaleDateString('en-US',{month:'short'}) + '-' + String(y).slice(2);
+}
+function lnCurrentMonth(){ return TODAY.getFullYear() + '-' + String(TODAY.getMonth()+1).padStart(2,'0'); }
+function lnCompanyOf(spv){
+  const s = (spv||'').trim();
+  if(!s) return 'NONE';
+  const c = LN_COMPANIES.find(x => x.spv.toLowerCase() === s.toLowerCase());
+  return c ? c.key : 'SPV';
+}
+function lnCommunityOf(d){
+  const code = d.development || detectDevelopment(d.address) || '';
+  if(code) return code;
+  const ms = String(d.msHouseNum||'');
+  return ms.length >= 3 ? ms.slice(0,3) : '';
+}
+
+// Classify every deal against the plan
+function lnClassify(){
+  const plan = lnPlan();
+  const months = plan.months;
+  const first = months[0], last = months[months.length-1];
+  const cur = lnCurrentMonth() < first ? first : lnCurrentMonth();
+  const baseline = new Set(plan.baselineHouses || []);
+  const out = [];
+  deals.forEach(d => {
+    if(!d || d.stage === 'Cancelled') return;
+    const secured = LN_SECURED_STAGES.includes(d.stage);
+    const early = LN_EARLY_STAGES.includes(d.stage);
+    if(!secured && !early) return;
+    const ms = String(d.msHouseNum||'').trim();
+    if(ms && baseline.has(ms)) return;                 // already counted in the plan's starting inventory
+    const closeMk = lnMonthKey(d.close);
+    // Lots bought before the plan period are only counted if they were bought shortly before the
+    // plan date and are not yet houses in MarkSystems (so the plan's starting inventory missed them).
+    const recentCutoff = lnRecentCutoff(plan);
+    if((d.stage === 'Closed / Purchased' || d.stage === 'Permitting') && closeMk && closeMk < first){
+      if(String(d.close) < recentCutoff) return;
+    }
+    if(d.stage === 'Closed / Purchased' && !closeMk) return;
+    const company = lnCompanyOf(d.spv);
+    const community = lnCommunityOf(d);
+    const flags = [];
+    let month = closeMk;
+    if(!month){ month = cur; if(secured) flags.push('No close date'); }
+    else {
+      if(month < cur && d.stage !== 'Closed / Purchased' && d.stage !== 'Permitting'){ flags.push('Close date passed'); month = cur; }
+      if(month < first) month = first;
+    }
+    if(month > last) flags.push('Closes after plan period');
+    if(company === 'SPV') flags.push('Specs 1–8 are winding down — buy as Estela Living');
+    if(company === 'NONE') flags.push('No SPV assigned');
+    if(!LN_COMMUNITIES.find(c => c.key === community)) flags.push('No scattered-lot community');
+    if(company === 'S9' && plan.specs9LastMonth && month > plan.specs9LastMonth) flags.push('After Specs 9 last purchase month ('+lnMonthLabel(plan.specs9LastMonth)+')');
+    out.push({deal:d, secured, early, company, community, month, flags,
+      counts: (company==='EL'||company==='S9') && !!LN_COMMUNITIES.find(c=>c.key===community) && month>=first && month<=last});
+  });
+  return out;
+}
+
+function lnCumulative(arr){ let s=0; return arr.map(v => (s += Number(v)||0)); }
+
+function renderLotNeed(){
+  const el = document.getElementById('lotNeedApp');
+  if(!el) return;
+  if(!_fbInitialLoadDone){ el.innerHTML = '<div style="text-align:center;padding:60px 20px;color:#6B7280;">Loading deals from cloud...</div>'; return; }
+  const plan = lnEditMode && lnDraft ? lnDraft : lnPlan();
+  const months = plan.months;
+  const nM = months.length;
+  const cur = lnCurrentMonth() < months[0] ? months[0] : lnCurrentMonth();
+  const curIdx = Math.max(0, months.indexOf(cur));
+  const horizonIdx = Math.min(nM-1, curIdx + 2);            // this month + next two
+  const items = lnClassify();
+
+  // Build per-row arrays
+  const rows = [];
+  LN_COMPANIES.forEach(co => LN_COMMUNITIES.forEach(cm => {
+    const key = co.key + '|' + cm.key;
+    const p = (plan.rows[key] || []).slice(0, nM).map(v => Number(v)||0);
+    while(p.length < nM) p.push(0);
+    const s = new Array(nM).fill(0), e = new Array(nM).fill(0);
+    items.filter(it => it.counts && it.company === co.key && it.community === cm.key).forEach(it => {
+      const i = months.indexOf(it.month);
+      if(i < 0) return;
+      if(it.secured) s[i]++; else e[i]++;
+    });
+    rows.push({key, co, cm, p, s, e});
+  }));
+  const sum = a => a.reduce((x,y)=>x+y,0);
+  const planTotal = sum(rows.map(r => sum(r.p)));
+  const secTotal = sum(rows.map(r => sum(r.s)));
+  const earlyTotal = sum(rows.map(r => sum(r.e)));
+  const gapNext = sum(rows.map(r => Math.max(0, lnCumulative(r.p)[horizonIdx] - lnCumulative(r.s)[horizonIdx])));
+  const planNext = sum(rows.map(r => lnCumulative(r.p)[horizonIdx]));
+  const attention = items.filter(it => it.flags.length);
+  const usingDefault = !lotPlan;
+
+  let h = `<div class="ln-head"><div><div class="ln-title">Lot Need Tracker — scattered lots</div>
+    <div class="ln-sub">Plan: ${esc_(plan.source||'')}${plan.asOf?' · as of '+esc_(plan.asOf):''}${usingDefault&&!lnEditMode?' · <b>default plan (not yet saved to cloud)</b>':''}${plan.updatedBy?' · saved by '+esc_(plan.updatedBy)+' '+new Date(plan.updatedAt||0).toLocaleDateString():''}</div></div>
+    <div class="ln-actions">`;
+  if(lnEditMode){
+    h += `<button class="ln-btn primary" onclick="lnSavePlan()">💾 Save plan</button><button class="ln-btn" onclick="lnCancelEdit()">Cancel</button>`;
+  } else {
+    h += `<button class="ln-btn" onclick="lnStartEdit()">✏️ Edit plan</button>
+      <label class="ln-btn">📥 Import plan (Excel)<input type="file" accept=".xlsx,.xls" style="display:none" onchange="lnImportPlan(event)"></label>
+      <button class="ln-btn" onclick="lnExportXlsx()">📤 Export</button>`;
+  }
+  h += `</div></div>`;
+
+  h += `<div class="kpi-bar">
+    <div class="kpi-card"><div class="kpi-label">Lots in plan</div><div class="kpi-value">${planTotal}</div><div class="kpi-sub">${lnMonthLabel(months[0])} – ${lnMonthLabel(months[nM-1])}</div></div>
+    <div class="kpi-card green"><div class="kpi-label">Secured toward plan</div><div class="kpi-value">${secTotal}</div><div class="kpi-sub">Under contract → closed</div></div>
+    <div class="kpi-card red"><div class="kpi-label">Gap through ${lnMonthLabel(months[horizonIdx])}</div><div class="kpi-value">${gapNext}</div><div class="kpi-sub">of ${planNext} lots planned by then</div></div>
+    <div class="kpi-card orange"><div class="kpi-label">Early-stage deals</div><div class="kpi-value">${earlyTotal}</div><div class="kpi-sub">Approval or offer letter</div></div>
+    <div class="kpi-card purple"><div class="kpi-label">Needs attention</div><div class="kpi-value">${attention.length}</div><div class="kpi-sub">Wrong SPV, missing data, timing</div></div>
+  </div>`;
+
+  // Grid
+  h += `<div class="ln-legend"><span class="ln-chip ok"></span>Covered (cumulative) <span class="ln-chip short"></span>Short <span class="ln-chip ahead"></span>Bought ahead of plan <span style="margin-left:10px;color:#6B7280;">Each cell: secured / planned that month${lnEditMode?' — type the planned lots':''}</span></div>`;
+  h += `<div class="ln-table-wrap"><table class="ln-table"><thead><tr><th class="ln-left">Company</th><th class="ln-left">Community</th>`;
+  months.forEach((m,i) => { h += `<th class="${i===curIdx?'ln-cur':''}">${lnMonthLabel(m)}</th>`; });
+  h += `<th>Plan</th><th>Secured</th><th>Early</th><th>Net</th><th>Gap thru ${lnMonthLabel(months[horizonIdx])}</th></tr></thead><tbody>`;
+  LN_COMPANIES.forEach(co => {
+    const cr = rows.filter(r => r.co.key === co.key);
+    cr.forEach((r, ri) => {
+      const cp = lnCumulative(r.p), cs = lnCumulative(r.s);
+      h += `<tr>${ri===0?`<td class="ln-left ln-co" rowspan="${cr.length+1}">${co.label}</td>`:''}<td class="ln-left">${r.cm.code} · ${r.cm.label}</td>`;
+      months.forEach((m,i) => {
+        let cls = '';
+        if(cp[i] > 0 || cs[i] > 0){ cls = cs[i] >= cp[i] ? (cs[i] > cp[i] ? 'ahead' : 'ok') : 'short'; }
+        if(lnEditMode){
+          h += `<td class="ln-cell"><input class="ln-in" type="number" min="0" step="1" value="${r.p[i]}" data-key="${r.key}" data-i="${i}" oninput="lnDraftChange(this)"></td>`;
+        } else {
+          h += `<td class="ln-cell ${cls} ${i===curIdx?'ln-cur':''}" title="${r.cm.code} ${lnMonthLabel(m)}: planned ${r.p[i]}, secured ${r.s[i]}, early ${r.e[i]}. Cumulative: planned ${cp[i]}, secured ${cs[i]}">${(r.p[i]||r.s[i]||r.e[i]) ? `<b>${r.s[i]}</b>/${r.p[i]}${r.e[i]?`<span class="ln-early">+${r.e[i]}</span>`:''}` : '<span class="ln-dash">–</span>'}</td>`;
+        }
+      });
+      const net = sum(r.s) - sum(r.p);
+      const gap = Math.max(0, cp[horizonIdx] - cs[horizonIdx]);
+      h += `<td class="ln-num"><b>${sum(r.p)}</b></td><td class="ln-num">${sum(r.s)}</td><td class="ln-num">${sum(r.e)||''}</td><td class="ln-num ${net<0?'neg':'pos'}">${net>0?'+':''}${net}</td><td class="ln-num ${gap?'neg':''}">${gap||'–'}</td></tr>`;
+    });
+    // subtotal
+    const tp = months.map((_,i) => sum(cr.map(r => r.p[i]))), ts = months.map((_,i) => sum(cr.map(r => r.s[i])));
+    h += `<tr class="ln-sub-row"><td class="ln-left">Subtotal</td>${months.map((_,i)=>`<td class="ln-cell">${ts[i]}/${tp[i]}</td>`).join('')}<td class="ln-num"><b>${sum(tp)}</b></td><td class="ln-num">${sum(ts)}</td><td class="ln-num">${sum(cr.map(r=>sum(r.e)))||''}</td><td class="ln-num">${sum(ts)-sum(tp)>0?'+':''}${sum(ts)-sum(tp)}</td><td class="ln-num">${sum(cr.map(r=>Math.max(0,lnCumulative(r.p)[horizonIdx]-lnCumulative(r.s)[horizonIdx])))||'–'}</td></tr>`;
+  });
+  h += `<tr class="ln-sub-row"><td class="ln-left ln-co">Specs 1–8</td><td class="ln-left">Wind-down: no new lots</td>${months.map(()=>'<td class="ln-cell">–</td>').join('')}<td class="ln-num">0</td><td class="ln-num" colspan="4"></td></tr>`;
+  h += `</tbody></table></div>`;
+
+  // Deal list
+  const listed = items.slice().sort((a,b) => (a.month||'').localeCompare(b.month||'') || a.company.localeCompare(b.company));
+  h += `<div class="ln-section-title">Deals matched to the plan (${listed.length})</div>
+    <div class="ln-table-wrap"><table class="ln-table ln-deals"><thead><tr><th class="ln-left">Address</th><th class="ln-left">Stage</th><th class="ln-left">SPV</th><th class="ln-left">Community</th><th>Month</th><th class="ln-left">Counts as</th><th class="ln-left">Attention</th></tr></thead><tbody>`;
+  if(!listed.length) h += `<tr><td colspan="7" class="ln-left" style="color:#6B7280;padding:14px;">No deals in progress for the plan period.</td></tr>`;
+  listed.forEach(it => {
+    const cm = LN_COMMUNITIES.find(c => c.key === it.community);
+    const as = !it.counts ? '<span class="ln-tag grey">Not counted</span>' : it.secured ? '<span class="ln-tag green">Secured</span>' : '<span class="ln-tag orange">Early stage</span>';
+    h += `<tr class="ln-click" onclick="openEdit(${it.deal.id})"><td class="ln-left">${esc_((it.deal.address||'').split(',')[0])}${it.deal.msHouseNum?` <span class="card-ms">MS ${esc_(it.deal.msHouseNum)}</span>`:''}</td><td class="ln-left">${esc_(it.deal.stage)}</td><td class="ln-left">${esc_(it.deal.spv||'—')}</td><td class="ln-left">${cm?cm.code+' · '+cm.label:'—'}</td><td>${it.month?lnMonthLabel(it.month):'—'}</td><td class="ln-left">${as}</td><td class="ln-left ln-flag">${it.flags.map(esc_).join('<br>')}</td></tr>`;
+  });
+  h += `</tbody></table></div>
+  <div class="ln-note">How it counts: a deal from <b>Under Contract</b> through <b>Closed / Purchased</b> is <i>secured</i> in the month of its close date (a passed close date moves to this month); <b>Rafael Initial Approval</b> and <b>Offer Letter</b> deals show as <i>early stage</i>. Only Estela Living and Estela Specs 9 deals in MO, OW, PC or RH count. Lots already in MarkSystems on the plan date are part of the plan's starting inventory, so their MS house numbers are not counted again. Colors compare cumulative secured lots with cumulative planned lots, so lots bought early carry forward.</div>`;
+  el.innerHTML = h;
+}
+function esc_(v){ return String(v==null?'':v).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// ── Plan editing ──
+function lnStartEdit(){ lnDraft = JSON.parse(JSON.stringify(lnPlan())); lnEditMode = true; renderLotNeed(); }
+function lnCancelEdit(){ lnEditMode = false; lnDraft = null; renderLotNeed(); }
+function lnDraftChange(inp){
+  const k = inp.dataset.key, i = Number(inp.dataset.i);
+  if(!lnDraft.rows[k]) lnDraft.rows[k] = new Array(lnDraft.months.length).fill(0);
+  lnDraft.rows[k][i] = Math.max(0, Math.round(Number(inp.value)||0));
+}
+function lnSavePlan(planOverride){
+  const p = JSON.parse(JSON.stringify(planOverride || lnDraft || lnPlan()));
+  if(!window._userName){
+    const name = prompt('Enter your name (for tracking changes):');
+    window._userName = (name && name.trim()) ? name.trim() : 'anonymous';
+    localStorage.setItem('estela_userName', window._userName);
+  }
+  if(!planOverride && lnDraft && lnDraft.source && !/edited/.test(lnDraft.source)) p.source = lnDraft.source + ' (edited in app)';
+  p.updatedBy = window._userName; p.updatedAt = Date.now();
+  if(!p.baselineHouses) p.baselineHouses = LOT_PLAN_DEFAULT.baselineHouses;
+  fbLotPlanRef.set(p).then(() => {
+    lotPlan = p; lnEditMode = false; lnDraft = null; renderLotNeed(); showToast('Lot plan saved','green');
+  }).catch(err => { console.error('[lotPlan] save failed', err); showToast('Could not save the plan to the cloud: '+err.message,'red',6000); });
+}
+
+// Import the "Purchase Plan" tab of the lot need workbook
+function lnImportPlan(ev){
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try{
+      const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array', cellDates:true});
+      const ws = wb.Sheets['Purchase Plan'];
+      if(!ws) throw new Error('No "Purchase Plan" tab in this workbook');
+      const aoa = XLSX.utils.sheet_to_json(ws, {header:1, raw:true, defval:null});
+      const hdrIdx = aoa.findIndex(r => r && String(r[0]||'').trim().toLowerCase() === 'company');
+      if(hdrIdx < 0) throw new Error('Could not find the header row');
+      const hdr = aoa[hdrIdx];
+      const months = [];
+      for(let c = 2; c < hdr.length; c++){
+        const v = hdr[c];
+        if(v instanceof Date){ months.push(v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')); }
+        else if(typeof v === 'number'){ const d = XLSX.SSF.parse_date_code(v); months.push(d.y+'-'+String(d.m).padStart(2,'0')); }
+        else break;
+      }
+      if(!months.length) throw new Error('No month columns found');
+      const rows = {};
+      for(let r = hdrIdx+1; r < aoa.length; r++){
+        const row = aoa[r]; if(!row) continue;
+        const coTxt = String(row[0]||''), cmTxt = String(row[1]||'');
+        const co = /^001/.test(coTxt) ? 'EL' : /^009/.test(coTxt) ? 'S9' : null;
+        const cm = LN_COMMUNITIES.find(x => cmTxt.trim().toUpperCase().startsWith(x.code));
+        if(!co || !cm) continue;
+        rows[co+'|'+cm.key] = months.map((_,i) => Math.max(0, Math.round(Number(row[2+i])||0)));
+      }
+      if(!Object.keys(rows).length) throw new Error('No Estela Living or Specs 9 rows found');
+      const total = Object.values(rows).reduce((s,a)=>s+a.reduce((x,y)=>x+y,0),0);
+      const base = lnPlan();
+      const p = {source: f.name + ' — Purchase Plan tab', asOf: new Date().toISOString().slice(0,10), months, rows,
+                 specs9LastMonth: base.specs9LastMonth || LOT_PLAN_DEFAULT.specs9LastMonth,
+                 baselineHouses: base.baselineHouses || LOT_PLAN_DEFAULT.baselineHouses};
+      if(confirm('Import '+total+' lots ('+lnMonthLabel(months[0])+' – '+lnMonthLabel(months[months.length-1])+') from '+f.name+'? This replaces the current plan for everyone.')) lnSavePlan(p);
+    }catch(err){ showToast('Import failed: '+err.message,'red',6000); }
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+function lnExportXlsx(){
+  const plan = lnPlan(), months = plan.months, items = lnClassify();
+  const grid = [['Company','Community', ...months.map(lnMonthLabel), 'Total']];
+  ['Planned','Secured','Early stage'].forEach(kind => {
+    LN_COMPANIES.forEach(co => LN_COMMUNITIES.forEach(cm => {
+      const key = co.key+'|'+cm.key;
+      const vals = months.map((m,i) => {
+        if(kind==='Planned') return Number((plan.rows[key]||[])[i])||0;
+        return items.filter(it => it.counts && it.company===co.key && it.community===cm.key && it.month===m && (kind==='Secured'?it.secured:!it.secured)).length;
+      });
+      grid.push([co.label+' — '+kind, cm.code+' · '+cm.label, ...vals, vals.reduce((a,b)=>a+b,0)]);
+    }));
+  });
+  const dl = [['Address','Stage','SPV','Community','Month','Counts as','Attention']].concat(items.map(it => {
+    const cm = LN_COMMUNITIES.find(c=>c.key===it.community);
+    return [it.deal.address, it.deal.stage, it.deal.spv||'', cm?cm.code:'', it.month?lnMonthLabel(it.month):'', !it.counts?'Not counted':it.secured?'Secured':'Early stage', it.flags.join('; ')];
+  }));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(grid), 'Plan vs Secured');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(dl), 'Deals');
+  xlsxDownload(wb, 'Lot_Need_Tracker_'+TODAY.toISOString().slice(0,10)+'.xlsx');
+  showToast('Lot Need Tracker exported to Excel','green');
+}
+
 // ── INIT ──────────────────────────────────────────────────────────────────────
 const PATCH_VERSION = 4;
 document.getElementById('navDate').textContent=TODAY.toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
@@ -3550,6 +3897,7 @@ firebase.auth().signInAnonymously().then(async ()=>{
   startFirebaseListener();
   startContactsListener();
   startAssessmentsListener();
+  startLotPlanListener();
   requestNotificationPermission();
 }).catch(err=>{
   console.error('[auth] Anonymous sign-in failed:', err);
